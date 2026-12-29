@@ -110,6 +110,24 @@ internal static class McPluginSessionHarness
         throw new Xunit.Sdk.XunitException("This version registers no clientbound play custom_payload.");
     }
 
+    /// <summary>Sends an air-only chunk column at 0, 0 and waits until the client has loaded it. A server always sends a column before block updates in it, and the client ignores blocks in a column that never arrived.</summary>
+    public static async Task SendEmptyColumnAsync(FakeJavaServer server, Umpk.Client.UmpkClient session, CancellationToken ct)
+    {
+        while (!await session.InvokeAsync(client => client.State.HasWorld, ct))
+            await Task.Delay(10, ct);
+        var column = await session.InvokeAsync(client => new Umpk.Game.World.ChunkColumn(new Umpk.Geometry.ChunkPos(0, 0), client.State.World.Dimension), ct);
+
+        // The protocol 770 body: position, no heightmaps, then 24 sections that each hold one palette entry for blocks and biomes, no block entities and no light.
+        const int sections = 24, sectionBytes = 6, positionBytes = 8, heightmapBytes = 1, lengthBytes = 2, blockEntityAndLightBytes = 7;
+        const int length = sections * sectionBytes;
+        byte[] body = new byte[positionBytes + heightmapBytes + lengthBytes + length + blockEntityAndLightBytes];
+        body[positionBytes + heightmapBytes] = length & 0x7F | 0x80;
+        body[positionBytes + heightmapBytes + 1] = length >> 7;
+        await SendAsync(server, ProtocolPhase.Play, new ClientboundLevelChunkPacket(0, 0, column, body), ct);
+        while (!await session.InvokeAsync(client => client.State.World.GetColumn(new Umpk.Geometry.ChunkPos(0, 0)) is not null, ct))
+            await Task.Delay(10, ct);
+    }
+
     /// <summary>Encodes one clientbound packet for the negotiated version and sends it as a frame.</summary>
     public static async Task SendAsync<TPacket>(FakeJavaServer server, ProtocolPhase phase, TPacket packet, CancellationToken ct, JavaVersion? version = null)
         where TPacket : class, IPacket

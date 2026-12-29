@@ -1497,7 +1497,7 @@ public sealed class BeaconClientHost : IBeaconHostServices
             return outcome switch
             {
                 DigOutcome.Broken => new BeaconDigResult(true, "broken (observed air afterwards)"),
-                DigOutcome.NotBroken => new BeaconDigResult(false, "not broken (the server sent the block back)"),
+                DigOutcome.NotBroken => new BeaconDigResult(false, "not broken (the server kept the block, or this player cannot break it)"),
                 _ => new BeaconDigResult(false, "unconfirmed (no air read and no refusal arrived)"),
             };
         }

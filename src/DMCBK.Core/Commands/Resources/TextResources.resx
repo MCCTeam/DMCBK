@@ -528,4 +528,31 @@ Try this: {0}</value>
   <data name="cmd.scripts.command_already_registered" xml:space="preserve">
     <value>Command '/{0}' is already registered. Rename the script command.</value>
   </data>
+  <data name="command.dig.not_running" xml:space="preserve">
+    <value>There is no active block attack.</value>
+  </data>
+  <data name="command.dig.already_running" xml:space="preserve">
+    <value>A block attack is already running. Use {0}dig stop to release it.</value>
+  </data>
+  <data name="command.dig.queued" xml:space="preserve">
+    <value>Block at {0} added to the dig queue. Use {1}dig stop to clear it.</value>
+  </data>
+  <data name="command.dig.queue_full" xml:space="preserve">
+    <value>The dig queue is full. Use {0}dig stop to clear it.</value>
+  </data>
+  <data name="command.dig.not_broken" xml:space="preserve">
+    <value>The block at {0} did not break.</value>
+  </data>
+  <data name="command.dig.unconfirmed" xml:space="preserve">
+    <value>The server did not confirm that the block at {0} broke.</value>
+  </data>
+  <data name="command.dig.released" xml:space="preserve">
+    <value>Stopped digging the block at {0}: it is no longer under the crosshair.</value>
+  </data>
+  <data name="command.block.unreachable" xml:space="preserve">
+    <value>Cannot reach the block at {0}: it is too far away or something is in front of it.</value>
+  </data>
+  <data name="command.dig.stop_help" xml:space="preserve">
+    <value>release the current block attack and clear the queue</value>
+  </data>
 </root>

@@ -13,6 +13,16 @@ internal static class CommandStrings
     private static string F(string format, params object?[] args)
         => string.Format(CultureInfo.InvariantCulture, format, args);
 
+    public static string DigNotRunning => TextResources.Get("command.dig.not_running");
+    public static string DigStopHelp => TextResources.Get("command.dig.stop_help");
+    public static string DigAlreadyRunning(string prefix) => F(TextResources.Get("command.dig.already_running"), prefix);
+    public static string DigQueued(string position, string prefix) => F(TextResources.Get("command.dig.queued"), position, prefix);
+    public static string DigQueueFull(string prefix) => F(TextResources.Get("command.dig.queue_full"), prefix);
+    public static string DigNotBroken(string position) => F(TextResources.Get("command.dig.not_broken"), position);
+    public static string DigUnconfirmed(string position) => F(TextResources.Get("command.dig.unconfirmed"), position);
+    public static string DigReleased(string position) => F(TextResources.Get("command.dig.released"), position);
+    public static string BlockUnreachable(string position) => F(TextResources.Get("command.block.unreachable"), position);
+
     public static string GeneralFail => TextResources.Get("command.text.literal_794548f29d31");
     public static string NeedTerrain => TextResources.Get("command.text.literal_bc7fe3c02244");
     public static string NeedInventory => TextResources.Get("command.text.literal_dbc5224cea5d");
