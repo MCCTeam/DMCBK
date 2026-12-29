@@ -32,7 +32,7 @@ try
         framework = "net10.0"
         api-version = "1.0"
         dmcbk = ">=0.1.0-preview.3 <0.2.0"
-        umpk = ">=0.9.0-beta.4 <0.10.0"
+        umpk = ">=0.10.0-beta <0.11.0"
         """);
     string output = Path.Combine(workspace, "packages");
     PackedPlugin packed = PluginPackageBuilder.Pack(source, source, output,

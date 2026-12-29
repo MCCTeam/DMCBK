@@ -87,7 +87,7 @@ entry = "Guide.Provider.dll"
 framework = "net10.0"
 api-version = "1.0"
 dmcbk = ">=0.1.0-preview.3 <0.2.0"
-umpk = ">=0.9.0-beta.4 <0.10.0"
+umpk = ">=0.10.0-beta <0.11.0"
 needs = ["commands"]
 deps = ["Guide.Contracts.dll"]
 
@@ -158,7 +158,7 @@ entry = "Guide.Consumer.dll"
 framework = "net10.0"
 api-version = "1.0"
 dmcbk = ">=0.1.0-preview.3 <0.2.0"
-umpk = ">=0.9.0-beta.4 <0.10.0"
+umpk = ">=0.10.0-beta <0.11.0"
 needs = ["commands"]
 
 [requires]
