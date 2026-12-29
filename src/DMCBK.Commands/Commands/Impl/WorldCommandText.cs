@@ -42,6 +42,18 @@ internal static class WorldCommandText
         return ctx.Translations.TryResolve(key, out string? name) ? name : blockId;
     }
 
+    /// <summary>The whole-block coordinates used in block reports.</summary>
+    public static string Block(BlockPos block) => FormattableString.Invariant($"{block.X} {block.Y} {block.Z}");
+
+    /// <summary>Looks at a block's real outline and returns the resulting hit, or null when the block is out of reach or something is in front of it.</summary>
+    public static async Task<BlockRaycastHit?> AimAsync(CommandContext ctx, BlockPos block, CancellationToken ct)
+    {
+        Vec3d aim = await ctx.Game.World.GetBlockAimPointAsync(block, ct: ct).ConfigureAwait(false);
+        await ctx.Game.Movement.LookAtAsync(aim, ct).ConfigureAwait(false);
+        BlockRaycastHit? hit = await ctx.Game.World.RaycastAsync(PlayerReach.SurvivalBlockReach, false, ct).ConfigureAwait(false);
+        return hit is { } reached && reached.Position == block ? reached : null;
+    }
+
     /// <summary>
     /// The hit position a block interaction reports for a face, the port of <c>Protocol18.GetFaceHitCursor</c> (Protocol18.cs:5950-5957).
     /// The legacy handler derived it from the face for every placement; UMPK takes the cursor explicitly, so the derivation lives at the call site.
