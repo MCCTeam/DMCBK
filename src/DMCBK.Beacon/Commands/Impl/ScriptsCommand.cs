@@ -1020,6 +1020,7 @@ public sealed class ScriptsCommand : CommandBase
             Engine = new BeaconEngine(Host);
             Engine.Variables = client.Variables;
             Engine.CommandBinder = BindScriptCommand;
+            Engine.LiveOutput = line => client.CommandOutput.WriteLine(line);
             BeaconEngineWiring.Bind(client, Engine);
             Repl = new BeaconRepl(Host);
             client.Game.Chat.MessageReceived += OnChatMessage;
@@ -1145,8 +1146,12 @@ public sealed class ScriptsCommand : CommandBase
                         if (client.Status != ClientStatus.Playing)
                             continue;
 
-                        await engine.TickEveryAsync().ConfigureAwait(false);
-                        await engine.TickOnceAsync().ConfigureAwait(false);
+                        foreach (BeaconEveryRun run in await engine.TickEveryAsync().ConfigureAwait(false))
+                            ReportFailure(run.ScriptId, "every", run.Result);
+
+                        foreach (BeaconOnceRun run in await engine.TickOnceAsync().ConfigureAwait(false))
+                            ReportFailure(run.ScriptId, "in", run.Result);
+
                         await PollSessionAsync(client).ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -1301,9 +1306,9 @@ public sealed class ScriptsCommand : CommandBase
             {
                 try
                 {
-                    await Engine.FireEventAsync(
+                    ReportFireFailures(await Engine.FireEventAsync(
                         "container_open",
-                        BeaconEventFields.ContainerOpen(args.WindowId, args.Title)).ConfigureAwait(false);
+                        BeaconEventFields.ContainerOpen(args.WindowId, args.Title)).ConfigureAwait(false));
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -1317,9 +1322,9 @@ public sealed class ScriptsCommand : CommandBase
             {
                 try
                 {
-                    await Engine.FireEventAsync(
+                    ReportFireFailures(await Engine.FireEventAsync(
                         "container_close",
-                        BeaconEventFields.ContainerClose(args.WindowId)).ConfigureAwait(false);
+                        BeaconEventFields.ContainerClose(args.WindowId)).ConfigureAwait(false));
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -1356,7 +1361,7 @@ public sealed class ScriptsCommand : CommandBase
             {
                 try
                 {
-                    await Engine.FireEventAsync("dialog", fields).ConfigureAwait(false);
+                    ReportFireFailures(await Engine.FireEventAsync("dialog", fields).ConfigureAwait(false));
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -1454,18 +1459,18 @@ public sealed class ScriptsCommand : CommandBase
                         CancellationToken ct = grace.Token;
                         if (cleanLogout)
                         {
-                            await Engine.FireEventAsync(
+                            ReportFireFailures(await Engine.FireEventAsync(
                                 "logout",
                                 new Dictionary<string, BeaconValue>(StringComparer.Ordinal),
-                                ct).ConfigureAwait(false);
+                                ct).ConfigureAwait(false));
                         }
 
-                        await Engine.FireEventAsync(
-                            "disconnect", BeaconEventFields.Disconnect(reason), ct).ConfigureAwait(false);
+                        ReportFireFailures(await Engine.FireEventAsync(
+                            "disconnect", BeaconEventFields.Disconnect(reason), ct).ConfigureAwait(false));
                         if (isKick)
                         {
-                            await Engine.FireEventAsync(
-                                "kick", BeaconEventFields.Kick(reason), ct).ConfigureAwait(false);
+                            ReportFireFailures(await Engine.FireEventAsync(
+                                "kick", BeaconEventFields.Kick(reason), ct).ConfigureAwait(false));
                         }
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -1490,7 +1495,7 @@ public sealed class ScriptsCommand : CommandBase
                 {
                     try
                     {
-                        await Engine.HandleReconnectAsync().ConfigureAwait(false);
+                        ReportFireFailures(await Engine.HandleReconnectAsync().ConfigureAwait(false));
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)
                     {
@@ -1615,13 +1620,13 @@ public sealed class ScriptsCommand : CommandBase
                         host.NoteSuppressedChat(message, classified.Hook, scripts);
                     }
 
-                    ReportFireFailures(classified.Hook, fire);
+                    ReportFireFailures(fire);
 
                     IReadOnlyDictionary<string, BeaconValue> rawChatFields =
                         BuildRawChatFields(message, translations, raw, senderName, translationKey);
                     BeaconFireResult rawFire = await engine
                         .FireEventAsync("raw_chat", rawChatFields).ConfigureAwait(false);
-                    ReportFireFailures("raw_chat", rawFire);
+                    ReportFireFailures(rawFire);
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -1824,7 +1829,7 @@ public sealed class ScriptsCommand : CommandBase
                 {
                     BeaconFireResult fire =
                         await Engine.FireEventAsync(hook, fields).ConfigureAwait(false);
-                    ReportFireFailures(hook, fire);
+                    ReportFireFailures(fire);
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -1833,39 +1838,42 @@ public sealed class ScriptsCommand : CommandBase
         }
 
         /// <summary>
-        /// Names failed event handlers on the host console instead of letting them die silently: a 24/7 bot that breaks overnight should leave a note its owner can act on.
+        /// Names failed event handlers and timers on the host console instead of letting them die silently: a 24/7 bot that breaks overnight should leave a note its owner can act on.
         /// Throttled per script, hook, and code so a flapping handler cannot flood.
         /// </summary>
-        private void ReportFireFailures(string hook, BeaconFireResult fire)
+        private void ReportFireFailures(BeaconFireResult fire)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(hook);
             ArgumentNullException.ThrowIfNull(fire);
             foreach (BeaconHandlerFire handler in fire.Handlers)
             {
-                if (handler.Result is not { Success: false })
-                    continue;
-
-                BeaconDiagnostic? error = handler.Result.Error
-                    ?? handler.Result.Diagnostics.FirstOrDefault(
-                        d => d.Severity == BeaconSeverity.Error);
-                if (error is null)
-                    continue;
-
-                string key = handler.ScriptId + "\0" + hook + "\0" + error.Code;
-                DateTimeOffset now = DateTimeOffset.UtcNow;
-                lock (_gate)
-                {
-                    if (_failureNotices.TryGetValue(key, out DateTimeOffset last)
-                        && now - last < FailureNoticeWindow)
-                        continue;
-
-                    _failureNotices[key] = now;
-                }
-
-                _client.CommandOutput.WriteLine(CommandStrings.ScriptsEventHandlerFailed(
-                    handler.ScriptId, hook, error.Message, error.Code,
-                    error.Span.File, error.Span.Line));
+                if (handler.Result is not null)
+                    ReportFailure(handler.ScriptId, handler.Block.EventName, handler.Result);
             }
+        }
+
+        private void ReportFailure(string scriptId, string hook, BeaconRunResult result)
+        {
+            if (result.Success)
+                return;
+
+            BeaconDiagnostic? error = result.Error
+                ?? result.Diagnostics.FirstOrDefault(d => d.Severity == BeaconSeverity.Error);
+            if (error is null)
+                return;
+
+            string key = scriptId + "\0" + hook + "\0" + error.Code;
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            lock (_gate)
+            {
+                if (_failureNotices.TryGetValue(key, out DateTimeOffset last)
+                    && now - last < FailureNoticeWindow)
+                    return;
+
+                _failureNotices[key] = now;
+            }
+
+            _client.CommandOutput.WriteLine(CommandStrings.ScriptsEventHandlerFailed(
+                scriptId, hook, error.Message, error.Code, error.Span.File, error.Span.Line));
         }
 
         /// <summary>

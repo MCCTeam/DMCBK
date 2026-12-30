@@ -132,6 +132,12 @@ public sealed class BeaconEngine : IBeaconEngine
         }
     }
 
+    /// <summary>
+    /// Receives each <c>show</c> line from work whose result no caller renders (see <see cref="BeaconInterpreter.LiveOutput"/>).
+    /// A live client sets this before the first load. Offline runs and tests leave it null and read the results.
+    /// </summary>
+    public Action<string>? LiveOutput { get; set; }
+
     /// <summary>Net allowlist currently gating fetches (deny-all until a config folder loads).</summary>
     public BeaconNetConfig CurrentNetConfig { get; private set; } = BeaconConfig.Default.Net;
 
@@ -1470,6 +1476,7 @@ public sealed class BeaconEngine : IBeaconEngine
             {
                 var interpreter = new BeaconInterpreter(record.ScriptId, record.FileName, Host, Clock, Rng, Fuel);
                 interpreter.Tracer = _tracer;
+                interpreter.LiveOutput = LiveOutput;
                 interpreter.Bridge = Bridge;
                 interpreter.ModuleResolver = ModuleResolver;
                 interpreter.Variables = Variables;

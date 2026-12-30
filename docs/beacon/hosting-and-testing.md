@@ -122,6 +122,8 @@ A client composed with Commands and Beacon binds valid script `command` blocks t
 
 Script `show` output from a command appears in `CmdResult.Message`. Read that message as well as captured body output. A runtime error returns a failed command result. Check `IsSuccess` before reporting completion.
 
+No caller waits for an event handler, a timer or a background task. A live client writes their `show` lines to `IHostInterface.CommandOutput`, from any thread. A host that supplies no command output does not display them. `BeaconOfflineRunner` and a `BeaconEngine` without `LiveOutput` keep the lines in the returned results.
+
 The binding belongs to the script. Reload replaces it. Stop and module disposal remove it. A command name that conflicts with an existing host name or alias produces a warning. Rename the script command instead of trying to replace a built-in command.
 
 The [complete helper](guide/09-complete-helper.md) demonstrates the entire path from a `.bcn` command declaration to local host output.

@@ -71,6 +71,8 @@ A handler can use `cooldown 300 seconds named "warning"`. The cooldown limits re
 2. Use `show` for multiline internal-command output.
 3. Add delays when sending repeated messages.
 
+A live client writes each `show` line from an event handler, a timer or a background task to the host's command output at once. A failed handler or timer writes one error line there. The same failure is not repeated for 60 seconds. Top-level statements, `on start` and script commands return their lines to the caller that ran them. `show` has no rate limit, so add a cooldown to a handler for a frequent event.
+
 All scripts share a chat allowance of eight messages per ten seconds. Excess messages queue and produce warnings. `chat_bucket()` exposes the current bucket state.
 
 ## Read and act on game state
@@ -162,7 +164,7 @@ A selector map can add criteria. An item must meet every criterion in the map. U
 | `lore_contains` | Part of one lore line, ignoring case |
 | `lore_matches` | A regular expression on one lore line |
 | `min_count` | A stack with at least this count |
-| `named` | `yes` for an item with a custom display name, `no` for other items |
+| `"named"` | `yes` for an item with a custom display name, `no` for other items |
 
 Regular expressions are case-sensitive. An item without lore never meets a lore criterion.
 

@@ -97,7 +97,7 @@ runs an MCC internal command, named without its slash (`scripts list`), and retu
 output text; a failing `mcc` call raises a
 catchable error. Branch on the answer (`contains`, `len`) and never `say` it raw:
 command output can carry newlines, which the chat gate refuses instead of risking a
-server kick. `show` prints locally, needs no capability, and never touches chat.
+server kick. `show` prints locally, needs no capability, and never touches chat. In handlers, timers and background tasks each line prints as the script reaches it.
 
 A line starting with `/` is a syntax error that suggests the right verb, so a bare `/home`
 copied from chat never teleports anyone by accident.

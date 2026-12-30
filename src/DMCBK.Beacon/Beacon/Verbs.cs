@@ -18,6 +18,7 @@ namespace DMCBK.Core.Beacon;
 /// <item>
 /// <c>show</c> appends to local output only, needs no capability, and never touches the fake transport.
 /// It is the REPL default output.
+/// A live client also writes the line to the host at once when no caller renders the dispatch result (see <see cref="BeaconInterpreter.LiveOutput"/>).
 /// </item>
 /// <item>
 /// Every <c>say</c>/<c>whisper</c>/<c>server</c>/<c>mcc</c> passthrough is debug-logged with script id and line.
@@ -62,6 +63,12 @@ public sealed class BeaconVerbs
         _chatBucket = chatBucket;
         _yielded = yielded;
     }
+
+    /// <summary>
+    /// Receives each <c>show</c> line as the script produces it, for a dispatch whose result nobody renders.
+    /// Null keeps the line in the dispatch result only.
+    /// </summary>
+    internal Action<string>? Shown { get; init; }
 
     private int LineOf(SourceSpan span) => span.Origin.Line;
 
@@ -281,6 +288,8 @@ public sealed class BeaconVerbs
     {
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(span);
-        _localOutput.Add(BeaconInterpreter.ToDisplayText(message));
+        string text = BeaconInterpreter.ToDisplayText(message);
+        _localOutput.Add(text);
+        Shown?.Invoke(text);
     }
 }
