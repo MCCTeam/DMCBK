@@ -65,7 +65,7 @@ public sealed class RegistryWiringTests
         var stack = new ItemStack(boots, 1)
             .With(DataComponents.Enchantments, new EnchantmentsComponent([new EnchantmentInstance(depthStrider, 3)]));
 
-        ItemStackInfo info = ItemStackInfo.From(stack, translations: null);
+        ItemStackInfo info = ItemStackInfo.From(stack, translations: null, protocol: 766);
 
         ItemEnchantmentInfo served = Assert.Single(info.Enchantments);
         Assert.Equal("minecraft:depth_strider", served.EnchantmentId);
@@ -88,7 +88,7 @@ public sealed class RegistryWiringTests
         var stack = new ItemStack(boots, 1)
             .With(DataComponents.Enchantments, new EnchantmentsComponent([new EnchantmentInstance(default, 3)]));
 
-        ItemStackInfo info = ItemStackInfo.From(stack, translations: null);
+        ItemStackInfo info = ItemStackInfo.From(stack, translations: null, protocol: 776);
 
         ItemEnchantmentInfo served = Assert.Single(info.Enchantments);
         Assert.Equal("minecraft:", served.EnchantmentId);

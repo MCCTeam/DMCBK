@@ -592,8 +592,12 @@ public sealed class BeaconClientHost : IBeaconHostServices
         string display = string.IsNullOrWhiteSpace(stack.CustomName)
             ? shortName.Replace('_', ' ')
             : stack.CustomName;
-        return new BeaconInvSlot(index, stack.ItemId, display, stack.Count, null);
+        return new BeaconInvSlot(index, stack.ItemId, display, stack.Count, ToBeaconLore(stack));
     }
+
+    /// <summary>The lore lines, or null when the item has none: a script reads an absent <c>lore</c> as none, not as an empty list.</summary>
+    private static IReadOnlyList<string>? ToBeaconLore(ItemStackInfo stack)
+        => stack.Lore.Count == 0 ? null : stack.Lore;
 
     private static BeaconContainerInfo ToBeaconContainer(OpenContainerSnapshot container)
     {
@@ -1210,7 +1214,7 @@ public sealed class BeaconClientHost : IBeaconHostServices
         string display = string.IsNullOrWhiteSpace(stack.CustomName)
             ? shortName.Replace('_', ' ')
             : stack.CustomName;
-        return new BeaconTradeItem(type, display, stack.Count);
+        return new BeaconTradeItem(type, display, stack.Count) { Lore = ToBeaconLore(stack) };
     }
 
     /// <inheritdoc />

@@ -132,12 +132,16 @@ public static class BeaconMatchers
             ["type"] = BeaconValue.Text(slot.Type),
             ["name"] = BeaconValue.Text(slot.Name),
             ["count"] = BeaconValue.Number(slot.Count),
+            ["lore"] = ToLoreValue(slot.Lore),
         };
-        entries["lore"] = slot.Lore is null
-            ? BeaconValue.None
-            : BeaconValue.List(slot.Lore.Select(BeaconValue.Text).ToList<BeaconValue>());
         return BeaconValue.Map(entries);
     }
+
+    /// <summary>Renders lore lines as a list of text, or none when the item has no lore.</summary>
+    internal static BeaconValue ToLoreValue(IReadOnlyList<string>? lore)
+        => lore is null
+            ? BeaconValue.None
+            : BeaconValue.List(lore.Select(BeaconValue.Text).ToList<BeaconValue>());
 
     private static bool RegexMatch(string text, string pattern)
     {

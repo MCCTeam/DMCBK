@@ -98,7 +98,7 @@ public sealed class PlayerApi
                 return null;
 
             Umpk.Game.Items.ItemStack stack = await client.Snapshots.HeldItemAsync(ct).ConfigureAwait(false);
-            return ItemStackInfo.From(stack, _translations);
+            return ItemStackInfo.From(stack, _translations, client);
         });
 
     /// <summary>Snapshots the tab (player) list, including header and footer.</summary>

@@ -4758,6 +4758,7 @@ public sealed class BeaconInterpreter
             ["type"] = BeaconValue.Text(item.Type),
             ["name"] = BeaconValue.Text(item.Name),
             ["count"] = BeaconValue.Number(item.Count),
+            ["lore"] = BeaconMatchers.ToLoreValue(item.Lore),
         });
     }
 

@@ -22,14 +22,14 @@ public sealed class EntitiesApi
 
     /// <summary>Snapshots every tracked entity.</summary>
     public Task<IReadOnlyList<EntitySnapshot>> AllAsync(CancellationToken ct = default)
-        => _session.RunAsync(async client => Project(await client.Snapshots.EntitiesAsync(ct).ConfigureAwait(false)));
+        => _session.RunAsync(async client => Project(await client.Snapshots.EntitiesAsync(ct).ConfigureAwait(false), client));
 
     /// <summary>Snapshots the entity with the given network id, or null when untracked.</summary>
     public Task<EntitySnapshot?> ByIdAsync(int entityId, CancellationToken ct = default)
         => _session.RunAsync(async client =>
         {
             Umpk.Client.Snapshots.EntitySnapshot? entity = await client.Snapshots.EntityByIdAsync(entityId, ct).ConfigureAwait(false);
-            return entity is null ? null : Project(entity);
+            return entity is null ? null : Project(entity, client);
         });
 
     /// <summary>Snapshots the entity with the given uuid, or null when untracked.</summary>
@@ -37,7 +37,7 @@ public sealed class EntitiesApi
         => _session.RunAsync(async client =>
         {
             Umpk.Client.Snapshots.EntitySnapshot? entity = await client.Snapshots.EntityByUuidAsync(uuid, ct).ConfigureAwait(false);
-            return entity is null ? null : Project(entity);
+            return entity is null ? null : Project(entity, client);
         });
 
     /// <summary>
@@ -46,7 +46,7 @@ public sealed class EntitiesApi
     public Task<IReadOnlyList<EntitySnapshot>> OfTypeAsync(string typeId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
-        return _session.RunAsync(async client => Project(await client.Snapshots.EntitiesOfTypeAsync(typeId, ct).ConfigureAwait(false)));
+        return _session.RunAsync(async client => Project(await client.Snapshots.EntitiesOfTypeAsync(typeId, ct).ConfigureAwait(false), client));
     }
 
     /// <summary>Snapshots tracked entities within <paramref name="radius"/> blocks of the player.</summary>
@@ -55,7 +55,7 @@ public sealed class EntitiesApi
         if (radius < 0)
             throw new ArgumentOutOfRangeException(nameof(radius));
 
-        return _session.RunAsync(async client => Project(await client.Snapshots.EntitiesNearbyAsync(radius, ct).ConfigureAwait(false)));
+        return _session.RunAsync(async client => Project(await client.Snapshots.EntitiesNearbyAsync(radius, ct).ConfigureAwait(false), client));
     }
 
     /// <summary>
@@ -70,7 +70,7 @@ public sealed class EntitiesApi
         {
             Umpk.Client.Snapshots.EntitySnapshot? entity =
                 await client.Snapshots.NearestEntityAsync(radius, predicate: null, ct).ConfigureAwait(false);
-            return entity is null ? null : Project(entity);
+            return entity is null ? null : Project(entity, client);
         });
     }
 
@@ -82,20 +82,20 @@ public sealed class EntitiesApi
     public Task InteractAsync(int entityId, Hand hand = Hand.Main, CancellationToken ct = default)
         => _session.RunAsync(client => client.Actions.Interaction.InteractEntityAsync(entityId, hand, ct));
 
-    private IReadOnlyList<EntitySnapshot> Project(IReadOnlyList<Umpk.Client.Snapshots.EntitySnapshot> entities)
+    private IReadOnlyList<EntitySnapshot> Project(IReadOnlyList<Umpk.Client.Snapshots.EntitySnapshot> entities, Umpk.Client.UmpkClient client)
     {
         var list = new List<EntitySnapshot>(entities.Count);
         foreach (Umpk.Client.Snapshots.EntitySnapshot entity in entities)
-            list.Add(Project(entity));
+            list.Add(Project(entity, client));
 
         return list;
     }
 
-    private EntitySnapshot Project(Umpk.Client.Snapshots.EntitySnapshot entity)
+    private EntitySnapshot Project(Umpk.Client.Snapshots.EntitySnapshot entity, Umpk.Client.UmpkClient client)
     {
         var equipment = new Dictionary<string, ItemStackInfo>();
         foreach (KeyValuePair<EquipmentSlot, Umpk.Game.Items.ItemStack> slot in entity.Equipment)
-            equipment[slot.Key.ToString()] = ItemStackInfo.From(slot.Value, _translations);
+            equipment[slot.Key.ToString()] = ItemStackInfo.From(slot.Value, _translations, client);
 
         var effects = new List<EffectSnapshot>(entity.Effects.Count);
         foreach (Umpk.Client.Snapshots.EffectSnapshot effect in entity.Effects)
@@ -122,7 +122,7 @@ public sealed class EntitiesApi
             effects,
             entity.PassengerIds,
             entity.VehicleId,
-            entity.CarriedItem is null ? null : ItemStackInfo.From(entity.CarriedItem, _translations));
+            entity.CarriedItem is null ? null : ItemStackInfo.From(entity.CarriedItem, _translations, client));
     }
 }
 

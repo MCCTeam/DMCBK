@@ -81,6 +81,8 @@ finally
 }
 ```
 
+`ItemStackInfo.Lore` holds the tooltip lore as plain text, with one entry for each line. The list is empty when the item has no lore. It has the same form on every supported Minecraft version.
+
 Inventory slot numbers and hotbar indexes are different. `HeldSlot` uses indexes 0 through 8. Inventory snapshots expose the server inventory layout.
 
 The report displays the state received so far. Player placement does not prove that every inventory or entity packet arrived. A newly connected empty report can change after more packets arrive.

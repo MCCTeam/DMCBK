@@ -1,4 +1,8 @@
 using Umpk.Game.Items;
+using Umpk.Game.Items.Components;
+using Umpk.Nbt;
+using Umpk.Text;
+using Umpk.Text.Serialization;
 
 namespace DMCBK.Core;
 
@@ -31,12 +35,30 @@ public sealed record ItemStackInfo(
     /// </summary>
     public BookContentInfo? Book { get; init; }
 
+    /// <summary>
+    /// The tooltip lore flattened to plain text, one entry per line in tooltip order; empty when the stack has none.
+    /// Era-neutral: it comes from the 1.20.5+ <c>minecraft:lore</c> component or the pre-1.20.5 <c>display.Lore</c> NBT.
+    /// Section-sign formatting codes that the server wrote into the text stay in the line, as they do in <see cref="CustomName"/>.
+    /// Declared outside the positional parameter list for the same reason as <see cref="Book"/>.
+    /// </summary>
+    public IReadOnlyList<string> Lore { get; init; } = [];
+
+    /// <summary>The first protocol (1.14) whose <c>display.Lore</c> strings hold JSON text components. Older versions show the strings as they are.</summary>
+    private const int FirstJsonLoreProtocol = 477;
+
     /// <summary>The shared empty (air) stack view.</summary>
     public static ItemStackInfo Empty { get; } =
         new(string.Empty, 0, true, null, 0, 0, [], []);
 
-    /// <summary>Projects a UMPK <see cref="ItemStack"/> into a host-facing view, rendering names via translations.</summary>
-    internal static ItemStackInfo From(ItemStack stack, Umpk.Text.ITranslationSource? translations)
+    /// <summary>Projects a stack that <paramref name="client"/>'s session decoded.</summary>
+    internal static ItemStackInfo From(ItemStack stack, ITranslationSource? translations, Umpk.Client.UmpkClient client)
+        => From(stack, translations, client.Session?.Version.Version.Protocol ?? 0);
+
+    /// <summary>Projects a UMPK <see cref="ItemStack"/> into a host-facing view, rendering names and lore via translations.</summary>
+    /// <param name="stack">The stack to project.</param>
+    /// <param name="translations">The translation source, or null to render keys.</param>
+    /// <param name="protocol">The session's protocol number. It selects the format of pre-1.20.5 NBT lore, which the stack itself does not record.</param>
+    internal static ItemStackInfo From(ItemStack stack, ITranslationSource? translations, int protocol)
     {
         ArgumentNullException.ThrowIfNull(stack);
         if (stack.IsEmpty)
@@ -61,10 +83,40 @@ public sealed record ItemStackInfo(
             componentIds)
         {
             Book = ProjectBook(stack.Book, translations),
+            Lore = ProjectLore(stack, translations, protocol),
         };
     }
 
-    private static BookContentInfo? ProjectBook(BookContent? book, Umpk.Text.ITranslationSource? translations)
+    private static IReadOnlyList<string> ProjectLore(ItemStack stack, ITranslationSource? translations, int protocol)
+    {
+        if (stack.Lore.Count > 0)
+            return [.. stack.Lore.Select(line => line.ToPlainText(translations))];
+
+        // The wire codecs leave a pre-1.20.5 stack's NBT unbridged, so its lore never appears in ItemStack.Lore.
+        if (!stack.Components.TryGet(DataComponents.LegacyNbt, out LegacyNbtComponent? legacy)
+            || legacy.Nbt.GetCompound("display")?.GetList("Lore") is not { } stored)
+            return [];
+
+        return [.. stored.OfType<NbtString>().Select(line => RenderLegacyLine(line.Value, translations, protocol))];
+    }
+
+    private static string RenderLegacyLine(string line, ITranslationSource? translations, int protocol)
+    {
+        if (protocol < FirstJsonLoreProtocol)
+            return line;
+
+        try
+        {
+            return ComponentJson.Parse(line, ComponentWireEra.Legacy).ToPlainText(translations);
+        }
+        catch (Exception ex) when (ex is ComponentFormatException or InvalidOperationException)
+        {
+            // The server controls this text, and one bad line must not fail the whole inventory read. The JSON reader reports an unpaired surrogate escape as InvalidOperationException.
+            return line;
+        }
+    }
+
+    private static BookContentInfo? ProjectBook(BookContent? book, ITranslationSource? translations)
     {
         if (book is null)
             return null;

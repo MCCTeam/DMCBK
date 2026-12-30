@@ -362,7 +362,11 @@ Inventory: `inv.list`, `inv.count`, `inv.has`, `inv.find`, `inv.find_all`, `inv.
 `inv.container` (the open container window, or none when only the player inventory is
 open), `inv.take`, `inv.put`, `craft_list`, `craft_one`. A matcher is text (`"compass"`
 matches type id or display name, case-insensitive, `minecraft:` prefix optional) or a map
-(`{type: "compass", name_contains: "server"}`).
+(`{type: "compass", name_contains: "server"}`). Map keys are `type`, `name`, `name_contains`,
+`name_matches`, `lore_contains`, `lore_matches`, `min_count` and `named`; the `_matches`
+keys take a regular expression. `inv.list`, `inv.armor` and `inv.container().slots` rows
+carry slot, type, name, count and `lore`: the tooltip lines as a list of plain text, or
+none when the item has no lore.
 
 World: `world.block_at`, `world.light_at`, `world.biome_at`, `world.sign_text(x, y, z)`
 (the joined sign lines, or none when no sign is tracked there, needs `world.read`),
@@ -386,7 +390,7 @@ at 64 nearest-first; ids hold for one session only). `move_follow` takes a playe
 an id, or a row.
 
 Trade and enchanting work the open container: `trade.list()` (index, first, second,
-result, uses, max_uses, sold_out, xp), `trade.select(i)`, `trade.buy(i[, n])`
+result, uses, max_uses, sold_out, xp; each item has type, name, count and lore), `trade.select(i)`, `trade.buy(i[, n])`
 (answers completed units); `enchant.options()` (slot, level), `enchant.choose(slot |
 "top" | "middle" | "bottom")`. Open the window first (`interact` a villager,
 `world.use` a table) and wait for `on container_open`; a missing window raises

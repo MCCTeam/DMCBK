@@ -110,7 +110,7 @@ public sealed class InventoryApi
             Umpk.Client.Snapshots.PlayerInventorySnapshot snapshot =
                 await client.Snapshots.PlayerInventoryAsync(ct).ConfigureAwait(false);
             return new PlayerInventorySnapshot(
-                ProjectSlots(snapshot.Slots), snapshot.HeldSlot, ItemStackInfo.From(snapshot.Cursor, _translations), snapshot.StateId);
+                ProjectSlots(snapshot.Slots, client), snapshot.HeldSlot, ItemStackInfo.From(snapshot.Cursor, _translations, client), snapshot.StateId);
         });
 
     /// <summary>
@@ -124,10 +124,10 @@ public sealed class InventoryApi
             if (snapshot is not { } container)
                 return null;
 
-            IReadOnlyList<TradeOfferInfo>? trades = container.Trades is { } merchant ? ProjectTrades(merchant) : null;
+            IReadOnlyList<TradeOfferInfo>? trades = container.Trades is { } merchant ? ProjectTrades(merchant, client) : null;
             return new OpenContainerSnapshot(
-                container.WindowId, ProjectSlots(container.Slots), container.Properties,
-                ItemStackInfo.From(container.Cursor, _translations), container.StateId, trades, container.MenuTypeId,
+                container.WindowId, ProjectSlots(container.Slots, client), container.Properties,
+                ItemStackInfo.From(container.Cursor, _translations, client), container.StateId, trades, container.MenuTypeId,
                 container.Title?.ToPlainText(_translations), container.MenuType?.ToString(), container.LegacyWindowType);
         });
 
@@ -136,7 +136,7 @@ public sealed class InventoryApi
         => _session.RunAsync(async client =>
         {
             ItemStack cursor = await client.Snapshots.CursorAsync(ct).ConfigureAwait(false);
-            return ItemStackInfo.From(cursor, _translations);
+            return ItemStackInfo.From(cursor, _translations, client);
         });
 
     /// <summary>The selected hotbar slot (0-8).</summary>
@@ -404,24 +404,24 @@ public sealed class InventoryApi
         }
     }
 
-    private IReadOnlyList<ItemStackInfo> ProjectSlots(IReadOnlyList<ItemStack> slots)
+    private IReadOnlyList<ItemStackInfo> ProjectSlots(IReadOnlyList<ItemStack> slots, UmpkClient client)
     {
         var list = new List<ItemStackInfo>(slots.Count);
         foreach (ItemStack slot in slots)
-            list.Add(ItemStackInfo.From(slot, _translations));
+            list.Add(ItemStackInfo.From(slot, _translations, client));
 
         return list;
     }
 
-    private IReadOnlyList<TradeOfferInfo> ProjectTrades(MerchantOffers merchant)
+    private IReadOnlyList<TradeOfferInfo> ProjectTrades(MerchantOffers merchant, UmpkClient client)
     {
         var trades = new List<TradeOfferInfo>(merchant.Offers.Count);
         foreach (MerchantOffer offer in merchant.Offers)
         {
             trades.Add(new TradeOfferInfo(
-                ItemStackInfo.From(offer.AdjustedFirstCost, _translations),
-                offer.SecondCost is { } second ? ItemStackInfo.From(second, _translations) : null,
-                ItemStackInfo.From(offer.Result, _translations),
+                ItemStackInfo.From(offer.AdjustedFirstCost, _translations, client),
+                offer.SecondCost is { } second ? ItemStackInfo.From(second, _translations, client) : null,
+                ItemStackInfo.From(offer.Result, _translations, client),
                 offer.Uses,
                 offer.MaxUses,
                 offer.IsSoldOut,
