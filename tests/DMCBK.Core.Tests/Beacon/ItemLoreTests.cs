@@ -156,7 +156,7 @@ public sealed class ItemLoreTests
         Assert.Empty(ItemStackInfo.Empty.Lore);
     }
 
-    private static ItemStack NewStack(int protocol, string item)
+    internal static ItemStack NewStack(int protocol, string item)
         => new(JavaGameData.Registries(protocol).Items[Identifier.Minecraft(item)], 1);
 
     private static ItemStack LegacyStack(int protocol, params string[] lines)
@@ -181,7 +181,7 @@ public sealed class ItemLoreTests
     }
 
     /// <summary>A real client in play against the in-memory server, on a chosen version.</summary>
-    private sealed class LoreSession : IAsyncDisposable
+    internal sealed class LoreSession : IAsyncDisposable
     {
         private const int FirstConfigurationProtocol = 764;
         private const int FirstComponentProtocol = 766;
