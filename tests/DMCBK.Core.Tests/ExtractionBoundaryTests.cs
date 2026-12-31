@@ -45,6 +45,7 @@ public sealed class ExtractionBoundaryTests
     [InlineData(">=0.9.0-beta.4 <0.10.0", "0.9.0-beta.4", true)]
     [InlineData(">=0.9.0-beta.4 <0.10.0", "0.10.0-beta", false)]
     [InlineData(">=0.10.0-beta <0.11.0", "0.10.0-beta", true)]
+    [InlineData(">=0.10.0-beta <0.11.0", "0.10.0-beta.1", true)]
     [InlineData(">=0.10.0-beta <0.11.0", "0.10.0", true)]
     public void PrereleaseRangesRespectFullVersionBounds(string range, string version, bool expected)
         => Assert.Equal(expected, SemVerRange.Parse(range).Satisfies(SemVer.Parse(version)));
