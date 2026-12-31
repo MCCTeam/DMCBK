@@ -92,7 +92,11 @@ public sealed record BeaconEntityInfo(
 /// <param name="Type">The namespaced item id.</param>
 /// <param name="Name">The display name (custom name when set, else the short id with spaces).</param>
 /// <param name="Count">The stack count.</param>
-public sealed record BeaconTradeItem(string Type, string Name, int Count);
+public sealed record BeaconTradeItem(string Type, string Name, int Count)
+{
+    /// <summary>The lore lines, or null when the item has none.</summary>
+    public IReadOnlyList<string>? Lore { get; init; }
+}
 
 /// <summary>One merchant offer for <c>trade.list</c>, in select order.</summary>
 /// <param name="Index">The trade index a client selects.</param>

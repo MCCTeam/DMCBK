@@ -114,6 +114,7 @@ public sealed class BeaconInterpreter
     private string? _moduleContext;
     private readonly List<(string ScriptId, int Line, string Name)> _discarded = [];
     private readonly Dictionary<long, TaskSinks> _taskSinks = new();
+    private readonly List<TaskSinks> _heldTaskSinks = [];
     private readonly object _taskSinksGate = new();
     private string _currentHandler = "top-level";
 
@@ -124,6 +125,68 @@ public sealed class BeaconInterpreter
         public List<string> Echo { get; } = [];
         public List<string> Output { get; } = [];
         public List<BeaconDiagnostic> Warnings { get; } = [];
+
+        private readonly List<string> _held = [];
+        private Action<string>? _live;
+
+        /// <summary>Passes one line on, or holds it until the dispatch that started the task has a reader for it.</summary>
+        public void Show(string line)
+        {
+            lock (_held)
+            {
+                if (_live is null)
+                    _held.Add(line);
+                else
+                    _live(line);
+            }
+        }
+
+        /// <summary>Hands over the held lines and passes later ones on directly. The first call wins.</summary>
+        public void Release(Action<string> live)
+        {
+            lock (_held)
+            {
+                if (_live is not null)
+                    return;
+
+                _live = live;
+                foreach (string line in _held)
+                    live(line);
+
+                _held.Clear();
+            }
+        }
+
+        /// <summary>Removes the lines that no reader has received yet.</summary>
+        public List<string> TakeHeld()
+        {
+            lock (_held)
+            {
+                List<string> lines = [.. _held];
+                _held.Clear();
+                return lines;
+            }
+        }
+    }
+
+    /// <summary>Releases the output of tasks that outlive the dispatch whose result a caller renders.</summary>
+    private readonly struct TaskOutputHold(BeaconInterpreter owner) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (owner.LiveOutput is not { } live)
+                return;
+
+            TaskSinks[] held;
+            lock (owner._taskSinksGate)
+            {
+                held = [.. owner._heldTaskSinks];
+                owner._heldTaskSinks.Clear();
+            }
+
+            foreach (TaskSinks sinks in held)
+                sinks.Release(live);
+        }
     }
 
     /// <summary>Spends one accounting step with handler attribution for abort dumps.</summary>
@@ -249,6 +312,13 @@ public sealed class BeaconInterpreter
     /// Null disables tracing with one null check; evaluation is untouched.
     /// </summary>
     public BeaconTraceSink? Tracer { get; set; }
+
+    /// <summary>
+    /// Receives each <c>show</c> line from work whose result no caller renders: event handlers, timers, host-called exports, and tasks that outlive their dispatch.
+    /// Top-level statements, <c>on start</c> and <c>command</c> blocks keep their lines in the returned result, because their caller renders it.
+    /// Null keeps every line in the result only.
+    /// </summary>
+    public Action<string>? LiveOutput { get; set; }
 
     /// <summary>Per-script globals root (never shared across scripts).</summary>
     public BeaconScope Globals { get; private set; }
@@ -470,6 +540,7 @@ public sealed class BeaconInterpreter
         BeginDispatch("top-level", seed);
         RegisterFunctions(script, comments);
         _externs = new BeaconExternTable(script);
+        using var hold = new TaskOutputHold(this);
         var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings);
         BeaconRunResult? importFailure = await LoadImportsAsync(script, verbs, warnings, ct).ConfigureAwait(false);
         if (importFailure is not null)
@@ -547,13 +618,17 @@ public sealed class BeaconInterpreter
         out List<BeaconPassthroughLog> passthrough,
         out List<string> echo,
         out List<string> output,
-        out List<BeaconDiagnostic> warnings)
+        out List<BeaconDiagnostic> warnings,
+        bool isLive = false)
     {
         passthrough = new List<BeaconPassthroughLog>();
         echo = new List<string>();
         output = new List<string>();
         warnings = new List<BeaconDiagnostic>();
-        return new BeaconVerbs(Host, ScriptId, passthrough, echo, output, warnings, ChatBucket, Budget.NoteWaitCompleted);
+        return new BeaconVerbs(Host, ScriptId, passthrough, echo, output, warnings, ChatBucket, Budget.NoteWaitCompleted)
+        {
+            Shown = isLive ? LiveOutput : null,
+        };
     }
 
     private static BeaconScope NewFunctionFrame(
@@ -607,7 +682,10 @@ public sealed class BeaconInterpreter
         ArgumentNullException.ThrowIfNull(block);
         ArgumentNullException.ThrowIfNull(eventFields);
         BeginDispatch($"on {block.EventName}", seed);
-        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings);
+        // The load merges the start hook's output into the run result, so the caller of the load renders it.
+        bool isStart = string.Equals(block.EventName, "start", StringComparison.OrdinalIgnoreCase);
+        using var hold = new TaskOutputHold(this);
+        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings, isLive: !isStart);
 
         var handlerScope = Globals.CreateChild();
         handlerScope.IsEventBoundary = true;
@@ -671,7 +749,7 @@ public sealed class BeaconInterpreter
     {
         ArgumentNullException.ThrowIfNull(block);
         BeginDispatch("every", seed);
-        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings);
+        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings, isLive: true);
 
         BeaconScope bodyScope = Globals.CreateChild();
         try
@@ -720,7 +798,7 @@ public sealed class BeaconInterpreter
     {
         ArgumentNullException.ThrowIfNull(block);
         BeginDispatch("in", seed);
-        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings);
+        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings, isLive: true);
 
         BeaconScope bodyScope = Globals.CreateChild();
         try
@@ -935,7 +1013,7 @@ public sealed class BeaconInterpreter
         }
 
         BeginDispatch($"export {export.Name}");
-        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings);
+        var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings, isLive: true);
         using (Budget.TrackCall($"{export.ScriptId}.{export.Name}", export.Span))
         {
             BeaconScope frame = NewFunctionFrame(Globals, export.Params, args);
@@ -967,6 +1045,7 @@ public sealed class BeaconInterpreter
         CommandArgs = bound;
         try
         {
+            using var hold = new TaskOutputHold(this);
             var verbs = NewDispatchVerbs(out List<BeaconPassthroughLog> passthrough, out List<string> echo, out List<string> output, out List<BeaconDiagnostic> warnings);
             BeaconScope bodyScope = Globals.CreateChild();
             try
@@ -1359,6 +1438,14 @@ public sealed class BeaconInterpreter
         }
 
         var sinks = new TaskSinks();
+        if (verbs.Shown is { } shown)
+            sinks.Release(shown);
+        else if (LiveOutput is not null)
+        {
+            lock (_taskSinksGate)
+                _heldTaskSinks.Add(sinks);
+        }
+
         BeaconTask task = scheduler.StartTask(
             target.Name, taskCtx => RunTaskBodyAsync(function, target.Args, sinks, taskCtx, ct));
         lock (_taskSinksGate)
@@ -1377,7 +1464,10 @@ public sealed class BeaconInterpreter
             BeaconScope frame = NewFunctionFrame(Globals, function.Params, args);
 
             var taskVerbs = new BeaconVerbs(
-                Host, ScriptId, sinks.Passthrough, sinks.Echo, sinks.Output, sinks.Warnings, ChatBucket, Budget.NoteWaitCompleted);
+                Host, ScriptId, sinks.Passthrough, sinks.Echo, sinks.Output, sinks.Warnings, ChatBucket, Budget.NoteWaitCompleted)
+            {
+                Shown = LiveOutput is null ? null : sinks.Show,
+            };
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(taskCtx.CancellationToken, dispatchCt);
             try
             {
@@ -1420,8 +1510,17 @@ public sealed class BeaconInterpreter
             _taskSinks.Remove(taskId);
         }
 
-        if (sinks is not null)
-            verbs.AbsorbTaskSinks(sinks.Passthrough, sinks.Echo, sinks.Output, sinks.Warnings);
+        if (sinks is null)
+            return;
+
+        IEnumerable<string> output = sinks.Output;
+        if (verbs.Shown is { } shown)
+            sinks.Release(shown);
+        else if (LiveOutput is not null)
+            // The caller renders this dispatch, so it gets only the lines that the host has not shown.
+            output = sinks.TakeHeld();
+
+        verbs.AbsorbTaskSinks(sinks.Passthrough, sinks.Echo, output, sinks.Warnings);
     }
 
     private async Task ExecuteCancelTaskAsync(CancelTaskStmt cancel, BeaconScope scope, BeaconVerbs verbs, CancellationToken ct)
@@ -4758,6 +4857,7 @@ public sealed class BeaconInterpreter
             ["type"] = BeaconValue.Text(item.Type),
             ["name"] = BeaconValue.Text(item.Name),
             ["count"] = BeaconValue.Number(item.Count),
+            ["lore"] = BeaconMatchers.ToLoreValue(item.Lore),
         });
     }
 
