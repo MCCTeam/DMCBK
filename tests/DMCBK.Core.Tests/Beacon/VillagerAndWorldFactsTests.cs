@@ -78,6 +78,20 @@ public sealed class VillagerAndWorldFactsTests
             await session.ShowAsync("set o to trade.list()[0]\nshow \"{o.first.count} {o.base_first.count} {o.special_price} {o.demand}\""));
     }
 
+    /// <summary>A 1.14 server sends the finished price, so the discount must not count twice. From 1.14.1 the server sends the base price.</summary>
+    [Theory]
+    [InlineData("1.14", 10)]
+    [InlineData("1.14.1", 7)]
+    [InlineData("1.14.4", 7)]
+    public async Task ADiscount_CountsOnce(string version, int price)
+    {
+        await using ItemLoreTests.LoreSession session = await ItemLoreTests.LoreSession.StartAsync(version);
+        await session.OpenMerchantAsync(session.Stack("emerald").WithCount(10), session.Stack("bread"), specialPrice: -3);
+
+        var window = (await session.Client.Game.Inventory.GetOpenContainerAsync(session.Token))!;
+        Assert.Equal(price, Assert.Single(window.Trades!).FirstCost.Count);
+    }
+
     [Fact]
     public async Task ABlock_HasItsStateProperties()
     {

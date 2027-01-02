@@ -132,7 +132,7 @@ The newest movement request wins. The previous request receives a superseded err
 | `demand` | The demand, which raises the price of an offer that is used often. |
 | `price_multiplier` | How strongly the demand changes the price. |
 
-The server sends the offers when the trade window opens. Open the window again to read new prices. Before 1.14 a server sends no price details, so the three fields are zero.
+The server sends the offers when the trade window opens. Open the window again to read new prices. Before 1.14 a server sends no price details, so the three fields are zero. A 1.14 server sends the finished price only, so `first` and `base_first` are equal. Servers of 1.14.1 to 1.14.3 do not send the demand, so they can charge more than `first`.
 
 ## Server dialogs
 

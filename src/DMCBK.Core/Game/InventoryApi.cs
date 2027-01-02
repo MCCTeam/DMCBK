@@ -419,7 +419,7 @@ public sealed class InventoryApi
         foreach (MerchantOffer offer in merchant.Offers)
         {
             trades.Add(new TradeOfferInfo(
-                ItemStackInfo.From(CurrentPrice(offer), _translations, client),
+                ItemStackInfo.From(offer.AdjustedFirstCost, _translations, client),
                 offer.SecondCost is { } second ? ItemStackInfo.From(second, _translations, client) : null,
                 ItemStackInfo.From(offer.Result, _translations, client),
                 offer.Uses,
@@ -433,20 +433,6 @@ public sealed class InventoryApi
         }
 
         return trades;
-    }
-
-    /// <summary>
-    /// Applies the demand and the special price to the base price, as vanilla's <c>MerchantOffer.getCostA</c> does.
-    /// The server sends only the base price and the numbers that change it, and UMPK 0.12.0-beta reports the base price as the adjusted price.
-    /// </summary>
-    private static ItemStack CurrentPrice(MerchantOffer offer)
-    {
-        ItemStack cost = offer.BaseFirstCost;
-        if (cost.IsEmpty)
-            return cost;
-
-        int demand = Math.Max(0, (int)MathF.Floor(cost.Count * offer.Demand * offer.PriceMultiplier));
-        return cost.WithCount((int)Math.Clamp((long)cost.Count + demand + offer.SpecialPrice, 1, Math.Max(1, cost.MaxStackSize)));
     }
 }
 

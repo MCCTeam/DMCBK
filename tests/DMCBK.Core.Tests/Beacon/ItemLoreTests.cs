@@ -252,12 +252,12 @@ public sealed class ItemLoreTests
             await WaitForAsync(() => Host.OpenContainer is { Slots.Count: > 0 } open && open.Slots[0].Count > 0);
         }
 
-        public async Task OpenMerchantAsync(ItemStack cost, ItemStack result)
+        public async Task OpenMerchantAsync(ItemStack cost, ItemStack result, int specialPrice = 0)
         {
             const int window = 1;
             await SendAsync(ProtocolPhase.Play, new ClientboundOpenScreenPacket(window, JavaGameData.Registries(Protocol).MenuTypes[Identifier.Minecraft("merchant")].NetworkId, Component.Text("Trader"), null, 0, null));
             await SendAsync(ProtocolPhase.Play, new ClientboundMerchantOffersPacket(
-                window, new MerchantOffers([new MerchantOffer(cost, cost, null, result, 0, 12, 1, 0f, 0, 0)])));
+                window, new MerchantOffers([new MerchantOffer(cost, cost, null, result, 0, 12, 1, 0f, specialPrice, 0)])));
             await WaitForAsync(() => Host.OpenTrades is { Count: > 0 });
         }
 
