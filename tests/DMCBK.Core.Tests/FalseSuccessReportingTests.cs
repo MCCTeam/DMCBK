@@ -57,10 +57,10 @@ public sealed class FalseSuccessReportingTests
     [Fact]
     public async Task RecipeCraft_OnAVersionThatCannotPlace_ReportsFailureThroughTheDispatcher()
     {
-        // End to end through the real dispatcher with a bound (idle) 1.12.2 session, so the gate under test actually executes.
-        // 1.12.2 identifies a recipe by a numeric crafting-manager id neither modelled record carries, so place_recipe is a marker there and nothing can go out.
+        // End to end through the real dispatcher with a bound (idle) 1.11.2 session, so the gate under test actually executes.
+        // 1.11.2 has no recipe book, so nothing can go out.
         await using Client client = new ClientBuilder().UseCommands().UseBeacon().UseUsername("Tester").UseServer("localhost").Build();
-        await using UmpkClient umpk = IdleUmpkClient();
+        await using UmpkClient umpk = ClientFor("1.11.2");
         client.AttachIdleSessionForTesting(umpk);
 
         CmdResult result = await client.Commands.DispatchAsync("recipebook craft minecraft:torch");
@@ -71,6 +71,22 @@ public sealed class FalseSuccessReportingTests
 
         // And it does not send the reader after a crafting menu that would not have helped.
         Assert.DoesNotContain("Open a crafting menu", result.Message ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    /// <summary>1.12.2 places a recipe by number, so a name is refused and a number only needs a crafting menu.</summary>
+    [Theory]
+    [InlineData("minecraft:torch", "was not sent")]
+    [InlineData("42", "Open a crafting menu")]
+    public async Task RecipeCraft_On1122_TakesANumber(string recipe, string expected)
+    {
+        await using Client client = new ClientBuilder().UseCommands().UseBeacon().UseUsername("Tester").UseServer("localhost").Build();
+        await using UmpkClient umpk = IdleUmpkClient();
+        client.AttachIdleSessionForTesting(umpk);
+
+        CmdResult result = await client.Commands.DispatchAsync($"recipebook craft {recipe}");
+
+        Assert.NotEqual(CmdStatus.Done, result.Status);
+        Assert.Contains(expected, result.Message ?? string.Empty, StringComparison.Ordinal);
     }
 
     // --------------------------------------------------------------------------------------------- A dialog button press reports what it actually did.

@@ -139,7 +139,7 @@ public sealed class PluginPackageTests
             framework = "net10.0"
             api-version = "1.0"
             dmcbk = ">=0.1.0-preview.1 <0.2.0"
-            umpk = ">=0.9.0-beta.4 <0.10.0"
+            umpk = ">=0.12.0-beta <0.13.0"
             """);
         public PackedPlugin Pack(string kind = "source") => PluginPackageBuilder.Pack(SourceFolder, SourceFolder,
             Path.Combine(_root, "output"), kind, "any", new("https://example.org/releases/"));
