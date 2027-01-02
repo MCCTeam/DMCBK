@@ -83,6 +83,10 @@ finally
 
 `ItemStackInfo.Lore` holds the tooltip lore as plain text, with one entry for each line. The list is empty when the item has no lore. It has the same form on every supported Minecraft version.
 
+`EntitySnapshot.Villager` has the biome type, profession and trading level of a villager or zombie villager. It is null for every other entity and before 1.14.
+
+`GetBiomeIdAsync` returns the biome name that the server uses, and `BlockInfo.Properties` has the block state properties. A `TradeOfferInfo` has the base price, the special price and the demand of an offer.
+
 `CustomName`, `Damage` and `Enchantments` also work on every supported version. `MaxDamage` is 0 when the session does not report the maximum durability, which is always the case before Minecraft 1.20.5.
 
 Inventory slot numbers and hotbar indexes are different. `HeldSlot` uses indexes 0 through 8. Inventory snapshots expose the server inventory layout.

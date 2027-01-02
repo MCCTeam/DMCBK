@@ -425,7 +425,7 @@ public sealed class BeaconClientHost : IBeaconHostServices
             Task<BlockInfo> work = _client.Game.World.GetBlockAsync(new BlockPos(x, y, z), CancellationToken.None);
             _client.WaitForCommandWork(work);
             BlockInfo info = work.GetAwaiter().GetResult();
-            return info.ChunkLoaded ? new BeaconBlockInfo(info.BlockId, info.StateId) : null;
+            return info.ChunkLoaded ? new BeaconBlockInfo(info.BlockId, info.StateId, info.Properties) : null;
         }
         catch (Exception ex) when (ex is DmcbkClientException or InvalidOperationException
             or OperationCanceledException)
@@ -1168,7 +1168,8 @@ public sealed class BeaconClientHost : IBeaconHostServices
             entity.PlayerName,
             entity.CustomName,
             IsPlayer: !string.IsNullOrEmpty(entity.PlayerName)
-                || string.Equals(entity.TypeId, "minecraft:player", StringComparison.Ordinal));
+                || string.Equals(entity.TypeId, "minecraft:player", StringComparison.Ordinal),
+            entity.Villager);
     }
 
     /// <summary>The merchant result slot in window space (vanilla MerchantMenu: 0,1 pay, 2 take).</summary>
@@ -1251,7 +1252,11 @@ public sealed class BeaconClientHost : IBeaconHostServices
                     offer.Uses,
                     offer.MaxUses,
                     offer.IsSoldOut,
-                    offer.Xp));
+                    offer.Xp,
+                    offer.BaseFirstCost is null ? null : ToTradeItem(offer.BaseFirstCost),
+                    offer.SpecialPrice,
+                    offer.Demand,
+                    offer.PriceMultiplier));
             }
 
             return offers;

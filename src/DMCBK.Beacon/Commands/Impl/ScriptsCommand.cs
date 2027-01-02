@@ -2212,7 +2212,8 @@ public sealed class ScriptsCommand : CommandBase
                 entity.PlayerName,
                 entity.CustomName,
                 IsPlayer: !string.IsNullOrEmpty(entity.PlayerName)
-                    || string.Equals(entity.TypeId, "minecraft:player", StringComparison.Ordinal));
+                    || string.Equals(entity.TypeId, "minecraft:player", StringComparison.Ordinal),
+                entity.Villager);
         }
 
         public string SetWatch(bool on, string? scriptsDir)

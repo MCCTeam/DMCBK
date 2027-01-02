@@ -384,7 +384,26 @@ public sealed class WorldApi
         BlockState state = snapshot.State;
         return new BlockInfo(
             snapshot.Position, state.StateId, state.Block.Id.ToString(),
-            state.IsAir, state.IsSolid, state.IsFluid, state.IsWaterlogged, state.BlocksMotion, snapshot.ChunkLoaded);
+            state.IsAir, state.IsSolid, state.IsFluid, state.IsWaterlogged, state.BlocksMotion,
+            snapshot.ChunkLoaded,
+            PropertiesOf(state));
+    }
+
+    /// <summary>Reads the properties of a block state, or null when it has none. Before 1.13 a block has metadata instead of named properties.</summary>
+    private static IReadOnlyDictionary<string, string>? PropertiesOf(BlockState state)
+    {
+        IReadOnlyList<string> names = state.PropertyNames;
+        if (names.Count == 0)
+            return null;
+
+        Dictionary<string, string> map = new(StringComparer.Ordinal);
+        foreach (string name in names)
+        {
+            if (state.TryGetProperty(name, out string value))
+                map[name] = value;
+        }
+
+        return map.Count > 0 ? map : null;
     }
 }
 
@@ -520,6 +539,7 @@ internal static class SignComponentText
 /// Whether the chunk column holding <paramref name="Position"/> is loaded.
 /// False means the client has no data there and every other field is the air default, which is NOT the same as a real air block.
 /// </param>
+/// <param name="Properties">The block state properties, for example <c>facing</c> with the value <c>north</c>, or null when the state has none. Before 1.13 a block has no named properties.</param>
 public sealed record BlockInfo(
     BlockPos Position,
     int StateId,
@@ -529,7 +549,8 @@ public sealed record BlockInfo(
     bool IsFluid,
     bool IsWaterlogged,
     bool BlocksMotion,
-    bool ChunkLoaded = true);
+    bool ChunkLoaded = true,
+    IReadOnlyDictionary<string, string>? Properties = null);
 
 /// <summary>The first block a view raycast entered.</summary>
 public sealed record BlockRaycastHit(

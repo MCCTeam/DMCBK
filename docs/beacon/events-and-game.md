@@ -83,7 +83,7 @@ All scripts share a chat allowance of eight messages per ten seconds. Excess mes
 | Server | `server.tps`, `server.protocol`, `server.score("kills", "Alice")` | Tracked server state |
 | Inventory reads | `inv.list`, `inv.count`, `inv.has`, `inv.container` | `inventory.read`, inventory tracking |
 | Inventory actions | `inv.select`, `inv.drop`, `inv.move`, `inv.take`, `inv.put` | `inventory.write` and negotiated action support |
-| World reads | `world.block_at`, `world.sign_text` | `world.read`, terrain tracking |
+| World reads | `world.block_at`, `world.biome_at`, `world.sign_text` | `world.read`, terrain tracking |
 | World search | `world.find_blocks`, `world.find_signs` | `world.search`, terrain tracking |
 | World actions | `world.dig`, `world.place`, `world.use`, `world.looking_at` | `world.write`, gameplay gates and mutation allowance |
 | Entity reads | `entities.near`, `entities.by_id`, `entities.nearest` | `entity.read`, entity tracking |
@@ -94,7 +94,21 @@ Capabilities do not enable tracking or make an unsupported protocol action avail
 
 `world.find_blocks("chest", 16, 10)` finds nearby tracked blocks. Searches cap radius at 32 blocks and results at 64.
 
+`world.block_at(x, y, z)` returns a map with `name`, `id` and `properties`. `properties` is a map such as `{facing: "north"}`. It is `none` when the block has no state properties and before 1.13.
+
+`world.biome_at(x, y, z)` returns the biome name that the server uses, such as `minecraft:plains`. It is `none` when the chunk is not loaded.
+
 `entities.near(radius, max)` returns tracked rows, nearest first. Radius defaults to 64 and caps at 128. Results cap at 64.
+
+Rows of villagers and zombie villagers have `villager_type`, `villager_profession` and `villager_level`. An unemployed villager has the profession `minecraft:none`. The three fields are `none` for every other entity and before 1.14.
+
+```beacon
+# beacon 1
+# needs: entity.read
+for each v in entities.of_type("villager", 32)
+    show "{v.villager_profession}, level {v.villager_level}"
+end for
+```
 
 Entity IDs last for one session. Do not persist an ID for use after reconnect.
 
@@ -109,6 +123,16 @@ The newest movement request wins. The previous request receives a superseded err
 3. Catch failures if the window closes during an action.
 
 `trade.list()` reads offers. `trade.buy(index, count)` returns completed units. `enchant.options()` reads choices. `enchant.choose("top")` selects one.
+
+`first` is the first input with the current price, and `base_first` is the same input with the base price. Three more fields explain the difference:
+
+| Field | Meaning |
+| --- | --- |
+| `special_price` | The change from reputation and the Hero of the Village effect. A negative value is a discount. |
+| `demand` | The demand, which raises the price of an offer that is used often. |
+| `price_multiplier` | How strongly the demand changes the price. |
+
+The server sends the offers when the trade window opens. Open the window again to read new prices. Before 1.14 a server sends no price details, so the three fields are zero.
 
 ## Server dialogs
 

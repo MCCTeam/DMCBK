@@ -416,6 +416,9 @@ public static class BeaconHookCatalog
                     new("pitch", "number", "Pitch in degrees."),
                     new("pose", "text", "The pose name."),
                     new("on_ground", "yes/no", "Whether the entity was on the ground per the last update."),
+                    new("villager_type", "text|none", "The biome type of a villager or zombie villager, for example minecraft:plains. None for every other entity."),
+                    new("villager_profession", "text|none", "The profession, for example minecraft:farmer. An unemployed villager has minecraft:none. None for every other entity."),
+                    new("villager_level", "number|none", "The trading level from 1 to 5. None for every other entity."),
                 ],
                 CostNote: "Bursty on login (every tracked entity fires once): pair with a when filter (e.g. when is_player is yes) and a cooldown clause so a busy spawn does not spam the handler."),
             ["entity_remove"] = new BeaconHookSchema(
@@ -439,6 +442,9 @@ public static class BeaconHookCatalog
                     new("pitch", "number", "Last known pitch in degrees."),
                     new("pose", "text", "The last known pose name."),
                     new("on_ground", "yes/no", "Whether the entity was on the ground per the last update."),
+                    new("villager_type", "text|none", "The biome type of a villager or zombie villager, for example minecraft:plains. None for every other entity."),
+                    new("villager_profession", "text|none", "The profession, for example minecraft:farmer. An unemployed villager has minecraft:none. None for every other entity."),
+                    new("villager_level", "number|none", "The trading level from 1 to 5. None for every other entity."),
                 ],
                 CostNote: "Fires per despawn: pair with a when filter so chunk churn does not spam the handler."),
             ["dialog"] = new BeaconHookSchema(

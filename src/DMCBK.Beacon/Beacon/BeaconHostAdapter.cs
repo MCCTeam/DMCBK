@@ -51,10 +51,11 @@ public interface IBeaconSessionReads
     double? ServerTps { get; }
 }
 
-/// <summary>One block read result: display name plus numeric id.</summary>
+/// <summary>One block read result: display name, numeric id and block state properties.</summary>
 /// <param name="Name">The block's display name.</param>
 /// <param name="Id">The block's numeric id.</param>
-public sealed record BeaconBlockInfo(string Name, int Id);
+/// <param name="Properties">The block state properties, for example <c>facing</c> with the value <c>north</c>, or null when the state has none.</param>
+public sealed record BeaconBlockInfo(string Name, int Id, IReadOnlyDictionary<string, string>? Properties = null);
 
 /// <summary>
 /// One tracked entity for the <c>entities.*</c> builtins and the <c>entity_add</c>/<c>entity_remove</c> hooks.
@@ -73,6 +74,7 @@ public sealed record BeaconBlockInfo(string Name, int Id);
 /// <param name="PlayerName">The player name for player entities, else null.</param>
 /// <param name="CustomName">The rendered custom name, or null.</param>
 /// <param name="IsPlayer">True for player entities.</param>
+/// <param name="Villager">The biome type, profession and trading level of a villager or zombie villager, or null for every other entity.</param>
 public sealed record BeaconEntityInfo(
     int Id,
     string Uuid,
@@ -86,7 +88,8 @@ public sealed record BeaconEntityInfo(
     bool OnGround,
     string? PlayerName,
     string? CustomName,
-    bool IsPlayer);
+    bool IsPlayer,
+    DMCBK.Core.VillagerInfo? Villager = null);
 
 /// <summary>One trade item (an input or a result) for <c>trade.list</c>.</summary>
 /// <param name="Type">The namespaced item id.</param>
@@ -100,13 +103,17 @@ public sealed record BeaconTradeItem(string Type, string Name, int Count)
 
 /// <summary>One merchant offer for <c>trade.list</c>, in select order.</summary>
 /// <param name="Index">The trade index a client selects.</param>
-/// <param name="First">The (price-adjusted) first input.</param>
+/// <param name="First">The first input with the current price.</param>
 /// <param name="Second">The optional second input, or null.</param>
 /// <param name="Result">The output.</param>
 /// <param name="Uses">Uses consumed so far.</param>
 /// <param name="MaxUses">Uses before the offer locks.</param>
 /// <param name="SoldOut">Whether the offer is currently sold out.</param>
 /// <param name="Xp">Villager xp granted per trade.</param>
+/// <param name="BaseFirst">The first input with the base price, or null when the host does not report it.</param>
+/// <param name="SpecialPrice">The price change from reputation and the Hero of the Village effect. A negative value is a discount.</param>
+/// <param name="Demand">The demand, which raises the price of an offer that is used often.</param>
+/// <param name="PriceMultiplier">How strongly the demand changes the price.</param>
 public sealed record BeaconTradeOffer(
     int Index,
     BeaconTradeItem First,
@@ -115,7 +122,11 @@ public sealed record BeaconTradeOffer(
     int Uses,
     int MaxUses,
     bool SoldOut,
-    int Xp);
+    int Xp,
+    BeaconTradeItem? BaseFirst = null,
+    int SpecialPrice = 0,
+    int Demand = 0,
+    float PriceMultiplier = 0f);
 
 /// <summary>One enchanting-table option for <c>enchant.options</c>.</summary>
 /// <param name="Slot">The option slot (0 top, 1 middle, 2 bottom).</param>
