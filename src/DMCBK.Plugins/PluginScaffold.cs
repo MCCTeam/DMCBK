@@ -85,7 +85,7 @@ public static class PluginScaffold
         target = "any"
         framework = "net10.0"
         dmcbk = ">=0.1.0-preview.1 <0.2.0"
-        umpk = ">=0.10.0-beta <0.11.0"
+        umpk = ">=0.12.0-beta <0.13.0"
         needs = ["commands"]
         id = "{id}"
         version = "1.0.0"

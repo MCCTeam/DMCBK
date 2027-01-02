@@ -419,16 +419,34 @@ public sealed class InventoryApi
         foreach (MerchantOffer offer in merchant.Offers)
         {
             trades.Add(new TradeOfferInfo(
-                ItemStackInfo.From(offer.AdjustedFirstCost, _translations, client),
+                ItemStackInfo.From(CurrentPrice(offer), _translations, client),
                 offer.SecondCost is { } second ? ItemStackInfo.From(second, _translations, client) : null,
                 ItemStackInfo.From(offer.Result, _translations, client),
                 offer.Uses,
                 offer.MaxUses,
                 offer.IsSoldOut,
-                offer.Xp));
+                offer.Xp,
+                ItemStackInfo.From(offer.BaseFirstCost, _translations, client),
+                offer.PriceMultiplier,
+                offer.SpecialPrice,
+                offer.Demand));
         }
 
         return trades;
+    }
+
+    /// <summary>
+    /// Applies the demand and the special price to the base price, as vanilla's <c>MerchantOffer.getCostA</c> does.
+    /// The server sends only the base price and the numbers that change it, and UMPK 0.12.0-beta reports the base price as the adjusted price.
+    /// </summary>
+    private static ItemStack CurrentPrice(MerchantOffer offer)
+    {
+        ItemStack cost = offer.BaseFirstCost;
+        if (cost.IsEmpty)
+            return cost;
+
+        int demand = Math.Max(0, (int)MathF.Floor(cost.Count * offer.Demand * offer.PriceMultiplier));
+        return cost.WithCount((int)Math.Clamp((long)cost.Count + demand + offer.SpecialPrice, 1, Math.Max(1, cost.MaxStackSize)));
     }
 }
 
@@ -528,13 +546,17 @@ public sealed record RecipePlacementOutcome(
     RecipeCraftRefusal Refusal);
 
 /// <summary>One villager/merchant trade offer.</summary>
-/// <param name="FirstCost">The (price-adjusted) first input.</param>
+/// <param name="FirstCost">The first input with the current price.</param>
 /// <param name="SecondCost">The optional second input.</param>
 /// <param name="Result">The output.</param>
 /// <param name="Uses">Uses consumed so far.</param>
 /// <param name="MaxUses">Uses before the offer is disabled.</param>
 /// <param name="IsSoldOut">Whether the offer is currently sold out.</param>
 /// <param name="Xp">Villager xp granted by the trade.</param>
+/// <param name="BaseFirstCost">The first input with the base price, or null when the source does not report it.</param>
+/// <param name="PriceMultiplier">How strongly the demand changes the price.</param>
+/// <param name="SpecialPrice">The price change from reputation and the Hero of the Village effect. A negative value is a discount.</param>
+/// <param name="Demand">The demand, which raises the price of an offer that is used often.</param>
 public sealed record TradeOfferInfo(
     ItemStackInfo FirstCost,
     ItemStackInfo? SecondCost,
@@ -542,4 +564,15 @@ public sealed record TradeOfferInfo(
     int Uses,
     int MaxUses,
     bool IsSoldOut,
-    int Xp);
+    int Xp,
+    ItemStackInfo? BaseFirstCost = null,
+    float PriceMultiplier = 0f,
+    int SpecialPrice = 0,
+    int Demand = 0)
+{
+    /// <summary>Whether the current price is below the base price.</summary>
+    public bool IsDiscounted => BaseFirstCost is { } baseCost && FirstCost.Count < baseCost.Count;
+
+    /// <summary>Whether the current price is above the base price.</summary>
+    public bool IsMarkedUp => BaseFirstCost is { } baseCost && FirstCost.Count > baseCost.Count;
+}

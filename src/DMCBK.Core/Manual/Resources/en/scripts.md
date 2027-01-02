@@ -197,7 +197,8 @@ body, translation_key, verified), `join`, `leave`, `death`, `respawn`, `health`,
 `player_list` (tab-list churn: `players`, `count`, `header`, `footer`), `container_open`
 (`window`, `title`, `kind`), `container_close` (`window`), `entity_add` and
 `entity_remove` (render-distance tracking: `id`, `uuid`, `type`, `name`, `custom_name`,
-`is_player`, `x`, `y`, `z`, `distance`, `yaw`, `pitch`, `pose`, `on_ground`), `dialog`
+`is_player`, `x`, `y`, `z`, `distance`, `yaw`, `pitch`, `pose`, `on_ground`,
+`villager_type`, `villager_profession`, `villager_level`), `dialog`
 (server dialog: `title`, `body`, `inputs`, `buttons`, `input_keys`, `registry_id`),
 plus any custom event a loaded
 plugin registers. All hooks take the same throttle clause (`cooldown 60 seconds named "x"`).
@@ -368,7 +369,10 @@ keys take a regular expression. `inv.list`, `inv.armor` and `inv.container().slo
 carry slot, type, name, count and `lore`: the tooltip lines as a list of plain text, or
 none when the item has no lore.
 
-World: `world.block_at`, `world.light_at`, `world.biome_at`, `world.sign_text(x, y, z)`
+World: `world.block_at(x, y, z)` (a map with `name`, `id` and `properties`: the block state
+properties such as `facing` as a map, or none when the block has none or before 1.13),
+`world.light_at(x, y, z)`, `world.biome_at(x, y, z)` (the name the server uses, such as
+`minecraft:plains`, or none when the chunk is not loaded), `world.sign_text(x, y, z)`
 (the joined sign lines, or none when no sign is tracked there, needs `world.read`),
 `world.find_blocks("chest", 16, 10)` (nearest first, capped at 64 results inside a
 32-block radius, needs `world.search`), `world.find_signs("Storage", 32, 5)` (signs whose
@@ -386,11 +390,15 @@ row), `attack(target)`
 Entities: `entities.near([radius[, max]])`, `entities.of_type(type[, radius[, max]])`,
 `entities.by_id(id)`, `entities.nearest([matcher[, radius]])`,
 `entities.count([matcher[, radius]])` (radius defaults to 64 and clamps at 128, rows cap
-at 64 nearest-first; ids hold for one session only). `move_follow` takes a player name,
+at 64 nearest-first; ids hold for one session only). Rows of villagers and zombie villagers
+carry `villager_type` (such as `minecraft:plains`), `villager_profession` (such as
+`minecraft:farmer`) and `villager_level` (1 to 5); all three are none for other entities
+and before 1.14. `move_follow` takes a player name,
 an id, or a row.
 
 Trade and enchanting work the open container: `trade.list()` (index, first, second,
-result, uses, max_uses, sold_out, xp; each item has type, name, count and lore), `trade.select(i)`, `trade.buy(i[, n])`
+result, uses, max_uses, sold_out, xp, base_first, special_price, demand, price_multiplier;
+each item has type, name, count and lore), `trade.select(i)`, `trade.buy(i[, n])`
 (answers completed units); `enchant.options()` (slot, level), `enchant.choose(slot |
 "top" | "middle" | "bottom")`. Open the window first (`interact` a villager,
 `world.use` a table) and wait for `on container_open`; a missing window raises

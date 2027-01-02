@@ -122,7 +122,10 @@ public sealed class EntitiesApi
             effects,
             entity.PassengerIds,
             entity.VehicleId,
-            entity.CarriedItem is null ? null : ItemStackInfo.From(entity.CarriedItem, _translations, client));
+            entity.CarriedItem is null ? null : ItemStackInfo.From(entity.CarriedItem, _translations, client),
+            entity.Villager is { } villager
+                ? new VillagerInfo(villager.TypeId?.ToString(), villager.ProfessionId?.ToString(), villager.Level)
+                : null);
     }
 }
 
@@ -144,6 +147,7 @@ public sealed class EntitiesApi
 /// <param name="PassengerIds">The ids of entities riding this one.</param>
 /// <param name="VehicleId">The id of the entity this one rides, or null.</param>
 /// <param name="CarriedItem">The stack carried by a dropped-item entity, or null for every other entity and when the stack is not yet known.</param>
+/// <param name="Villager">The biome type, profession and trading level of a villager or zombie villager. Null for every other entity, before 1.14, and while the server has not sent the values.</param>
 public sealed record EntitySnapshot(
     int Id,
     Guid Uuid,
@@ -161,7 +165,14 @@ public sealed record EntitySnapshot(
     IReadOnlyList<EffectSnapshot> Effects,
     IReadOnlyList<int> PassengerIds,
     int? VehicleId,
-    ItemStackInfo? CarriedItem = null);
+    ItemStackInfo? CarriedItem = null,
+    VillagerInfo? Villager = null);
+
+/// <summary>The biome type, profession and trading level of a villager or zombie villager.</summary>
+/// <param name="TypeId">The biome type, for example <c>minecraft:plains</c>, or null when a modded server sent an unknown id.</param>
+/// <param name="ProfessionId">The profession, for example <c>minecraft:farmer</c>. An unemployed villager has <c>minecraft:none</c>. Null when a modded server sent an unknown id.</param>
+/// <param name="Level">The trading level, from 1 (novice) to 5 (master).</param>
+public sealed record VillagerInfo(string? TypeId, string? ProfessionId, int Level);
 
 /// <summary>An immutable snapshot of one active status effect.</summary>
 /// <param name="EffectId">The namespaced effect id (for example <c>minecraft:speed</c>).</param>

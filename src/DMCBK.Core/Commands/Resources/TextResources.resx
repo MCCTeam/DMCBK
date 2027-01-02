@@ -37,7 +37,7 @@
     <value>Reloaded {0} of {1} script(s).</value>
   </data>
   <data name="command.text.literal_14132dd4b88e" xml:space="preserve">
-    <value>{0} has no sendable place-recipe packet (it needs 1.13 or newer; 1.12 identifies recipes by a numeric crafting-manager id this build does not model), so nothing was sent.</value>
+    <value>{0} has no sendable place-recipe packet (it needs 1.12.1 or newer), so nothing was sent.</value>
   </data>
   <data name="command.text.literal_162f0a1184b5" xml:space="preserve">
     <value>Server TPS is unknown: no game-time broadcast to measure. The server may be paused, tick-frozen, or it may not have sent a second update yet.</value>
@@ -348,7 +348,7 @@ chat: muted ({0} held)</value>
     <value>Reload failed: {0}</value>
   </data>
   <data name="command.text.literal_a67ff6649412" xml:space="preserve">
-    <value>{0} identifies recipes by numeric network id, not by name, so '{1}' was not sent. This build cannot translate a name into that id, because the recipe-book updates on this version arrive as a recipe-display tree it does not decode.</value>
+    <value>{0} identifies recipes by numeric network id, not by name, so '{1}' was not sent. Use a number from 'recipebook list'.</value>
   </data>
   <data name="command.text.literal_a6bfd8c3b8df" xml:space="preserve">
     <value>The hotbar slot must be 1-9.</value>
